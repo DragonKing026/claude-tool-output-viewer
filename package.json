@@ -183,17 +183,22 @@
     "test:integration": "npm run build && node test-integration/run.js"
   },
   "devDependencies": {
-    "@types/node": "^22.20.5",
-    "@types/vscode": "^1.90.0",
+    "@types/node": "^22.20.8",
+    "@types/vscode": "~1.90.0",
     "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
     "vscode-oniguruma": "^2.0.1",
-    "vscode-textmate": "^9.3.2"
+    "vscode-textmate": "^9.4.1"
   },
   "dependencies": {
     "@vscode/vscode-languagedetection": "^1.0.23"
+  },
+  "overrides": {
+    "@vscode/vsce": {
+      "minimatch": "^11.0.8"
+    }
   },
   "capabilities": {
     "untrustedWorkspaces": {
