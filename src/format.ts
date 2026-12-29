@@ -10,8 +10,46 @@ export interface FormatResult {
   expanded: number;
 }
 
-export function prettyJson(s: string): string {
-  return JSON.stringify(JSON.parse(s), null, 2);
+/** Upper bound for the formatted copy: indentation of deeply nested JSON grows quadratically. */
+const MAX_FORMATTED_CHARS = 50_000_000;
+
+/**
+ * Indents valid JSON, prefixing every line with `indent`. Works on tokens instead of parsed values, so
+ * repeated keys, key order and number literals are shown as they are in the output.
+ * Returns undefined when the result would be longer than `limit`.
+ */
+export function prettyJson(s: string, indent = '', limit = MAX_FORMATTED_CHARS): string | undefined {
+  let out = indent;
+  let depth = 0;
+  const newLine = (): string => '\n' + indent + '  '.repeat(depth);
+  let i = 0;
+  while (i < s.length) {
+    const start = i;
+    const c = s[i++]!;
+    if (/\s/.test(c)) continue;
+    if (c === '"') {
+      while (s[i] !== '"') i += s[i] === '\\' ? 2 : 1;
+      i++;
+      out += JSON.stringify(JSON.parse(s.slice(start, i)));
+    } else if (c === '{' || c === '[') {
+      while (/\s/.test(s[i]!)) i++;
+      if (s[i] === '}' || s[i] === ']') out += c + s[i++];
+      else {
+        depth++;
+        out += c + newLine();
+      }
+    } else if (c === '}' || c === ']') {
+      depth--;
+      out += newLine() + c;
+    } else if (c === ',') out += c + newLine();
+    else if (c === ':') out += ': ';
+    else {
+      while (i < s.length && !/[\s,\]}]/.test(s[i]!)) i++;
+      out += s.slice(start, i);
+    }
+    if (out.length > limit) return undefined;
+  }
+  return out;
 }
 
 /** Zero-based line numbers of lines that are, as a whole, a JSON object or array. */
@@ -28,20 +66,20 @@ export function findJsonLines(text: string, limit = 500): number[] {
 export function formatOutput(raw: string): FormatResult {
   const text = stripAnsi(raw);
   const trimmed = text.trim();
-  if (isJsonContainer(trimmed)) return { text: prettyJson(trimmed) + '\n', kind: 'json', expanded: 1 };
+  const whole = isJsonContainer(trimmed) ? prettyJson(trimmed) : undefined;
+  if (whole !== undefined) return { text: whole + '\n', kind: 'json', expanded: 1 };
 
   let expanded = 0;
+  let budget = MAX_FORMATTED_CHARS;
   const out = splitLines(text).map((line) => {
     const t = line.trim();
-    if (t.length >= 2 && isJsonContainer(t)) {
-      expanded++;
-      const indent = line.slice(0, line.length - line.trimStart().length);
-      return prettyJson(t)
-        .split('\n')
-        .map((l) => indent + l)
-        .join('\n');
-    }
-    return line;
+    if (t.length < 2 || !isJsonContainer(t)) return line;
+    const indent = line.slice(0, line.length - line.trimStart().length);
+    const pretty = prettyJson(t, indent, budget);
+    if (pretty === undefined) return line;
+    budget -= pretty.length;
+    expanded++;
+    return pretty;
   });
   return { text: out.join('\n'), kind: 'mixed', expanded };
 }
@@ -49,6 +87,6 @@ export function formatOutput(raw: string): FormatResult {
 /** Formats a single line (used by the per-line CodeLens). */
 export function formatLine(raw: string, line: number): string | undefined {
   const l = splitLines(stripAnsi(raw))[line]?.trim();
-  if (l && l.length >= 2 && isJsonContainer(l)) return prettyJson(l) + '\n';
-  return undefined;
+  const pretty = l && l.length >= 2 && isJsonContainer(l) ? prettyJson(l) : undefined;
+  return pretty === undefined ? undefined : pretty + '\n';
 }

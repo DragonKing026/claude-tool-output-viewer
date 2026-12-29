@@ -47,7 +47,7 @@ export async function formatDocument(provider: FormattedContentProvider, doc: vs
   const isJson = result.kind === 'json';
   const uri = formattedUri(doc.uri, '(formatted)', isJson ? '.json' : '.txt');
   if (!isJson && result.expanded === 0) {
-    void vscode.window.showInformationMessage('No JSON found in this output; showing a copy without ANSI codes.');
+    void vscode.window.showInformationMessage('No JSON to expand in this output (or it is too large to format); showing a copy without ANSI codes.');
   }
   await show(provider, uri, result.text, isJson ? 'json' : OWN_LANGUAGE);
 }
@@ -55,7 +55,7 @@ export async function formatDocument(provider: FormattedContentProvider, doc: vs
 export async function formatSingleLine(provider: FormattedContentProvider, doc: vscode.TextDocument, line: number): Promise<void> {
   const text = formatLine(doc.getText(), line);
   if (text === undefined) {
-    void vscode.window.showInformationMessage('This line is not a JSON object or array.');
+    void vscode.window.showInformationMessage('This line is not a JSON object or array, or it is too large to format.');
     return;
   }
   await show(provider, formattedUri(doc.uri, `(line ${line + 1}, formatted)`, '.json'), text, 'json');

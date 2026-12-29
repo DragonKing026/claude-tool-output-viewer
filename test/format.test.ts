@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatOutput, findJsonLines, formatLine } from '../src/format';
+import { formatOutput, findJsonLines, formatLine, prettyJson } from '../src/format';
 
 test('whole JSON is pretty printed', () => {
   const r = formatOutput('{"a":1,"b":[1,2]}');
@@ -42,4 +42,32 @@ test('findJsonLines returns zero-based line numbers of JSON lines only', () => {
 test('formatLine formats one line', () => {
   assert.equal(formatLine('a\n{"x":1}', 1), '{\n  "x": 1\n}\n');
   assert.equal(formatLine('a\n{"x":1}', 0), undefined);
+});
+
+test('formatting keeps repeated keys, key order and number literals', () => {
+  assert.equal(
+    formatLine('{"b":1,"a":"x","a":"y","2":12345678901234567890,"1":1.0}', 0),
+    '{\n  "b": 1,\n  "a": "x",\n  "a": "y",\n  "2": 12345678901234567890,\n  "1": 1.0\n}\n',
+  );
+});
+
+test('formatting matches JSON.stringify for ordinary values', () => {
+  const inputs = [
+    '{ }',
+    '[ [ ] , { } ]',
+    ' { "a" : [ 1 , -2.5 , true , null ] , "b" : { "c" : "x, {y}: [z]" } } ',
+    '["\\u017c\\"\\\\", "\\/", "\\u001b[0m", ""]',
+    '[{"a":[]},[[1]],"\\\\"]',
+  ];
+  for (const s of inputs) assert.equal(prettyJson(s), JSON.stringify(JSON.parse(s), null, 2), s);
+});
+
+test('deeply nested JSON neither throws nor explodes in size', () => {
+  const deep = (n: number): string => '['.repeat(n) + ']'.repeat(n);
+  assert.equal(formatOutput(deep(100_000)).text, deep(100_000));
+  assert.equal(formatLine(deep(100_000), 0), undefined);
+  const many = Array(20).fill(deep(4000)).join('\n');
+  const r = formatOutput(many);
+  assert.ok(r.expanded >= 1 && r.expanded < 20);
+  assert.ok(r.text.length < 51_000_000);
 });

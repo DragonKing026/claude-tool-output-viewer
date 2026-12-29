@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyByRules, sampleForModel } from '../src/classify';
+import { classifyByRules, markdownScore, sampleForModel } from '../src/classify';
 
 const cases: Array<[string, string, ReturnType<typeof classifyByRules>]> = [
   // JSON
@@ -61,3 +61,27 @@ test('sampleForModel removes preamble, ANSI and caps length', () => {
   assert.equal(s, 'hello');
   assert.equal(sampleForModel('x'.repeat(50_000)).length, 10_000);
 });
+
+test('Markdown links and table rules are still recognised', () => {
+  assert.equal(classifyByRules('# T\n\nsee [docs](https://example.com/a_(b)) and [x](y)\n- a'), 'markdown');
+  assert.ok(markdownScore(['[text](https://example.com/a_(b))']) >= 2);
+  assert.ok(markdownScore(['[![badge](img.png)](link)']) >= 2);
+  for (const rule of ['|---|---|', '--- | :---:', '  | :--- | ---: |  ']) assert.equal(markdownScore([rule]), 3, rule);
+  for (const other of ['---', '|---|', '---||---', '|--|--|', '| a | b |', '--- --- |']) assert.equal(markdownScore([other]), 0, other);
+});
+
+const longLines: Array<[string, string]> = [
+  ['opening brackets', '['.repeat(200_000)],
+  ['unfinished links', '[a]('.repeat(50_000)],
+  ['spaces', ' '.repeat(200_000) + 'x'],
+  ['spaces after a table rule', '---|---' + ' '.repeat(200_000) + 'x'],
+  ['unfinished tags', '<a '.repeat(66_000)],
+  ['colons', ':1'.repeat(100_000)],
+];
+for (const [name, line] of longLines) {
+  test(`classify - very long line stays fast: ${name}`, () => {
+    const start = performance.now();
+    classifyByRules('x\n' + line);
+    assert.ok(performance.now() - start < 2000);
+  });
+}

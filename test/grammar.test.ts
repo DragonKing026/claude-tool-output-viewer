@@ -73,3 +73,10 @@ test('grammar - plain words and contractions stay unscoped', async () => {
   const g = await loadGrammar();
   assert.equal(scopesOf(g, "don't stop and/or go", 'stop'), 'source.claude-tool-output'.replace('source.claude-tool-output', '').trim());
 });
+
+test('grammar - long line with escaped quotes stays fast', async () => {
+  const g = await loadGrammar();
+  const start = performance.now();
+  g.tokenizeLine('"' + '\\"'.repeat(30_000), vsctm.INITIAL);
+  assert.ok(performance.now() - start < 2000);
+});

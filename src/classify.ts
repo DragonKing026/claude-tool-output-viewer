@@ -134,6 +134,15 @@ function isYaml(lines: string[]): boolean {
 // ---------- Markdown ----------
 
 const FENCE = /^\s*(```|~~~)/;
+// Neither part may run past another `[`, so matching stays linear in the line length.
+const LINK = /\[[^[\]\n]+\]\([^)[\s]+\)/;
+
+/** `| --- | :---: |`: at least two cells; the outer pipes are optional. */
+function isTableRule(line: string): boolean {
+  if (!line.includes('|')) return false;
+  const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|');
+  return cells.length >= 2 && cells.every((c) => /^:?-{3,}:?$/.test(c.trim()));
+}
 
 export function markdownScore(lines: string[]): number {
   let headings = 0;
@@ -151,9 +160,9 @@ export function markdownScore(lines: string[]): number {
     if (FENCE.test(l)) fences++;
     if (/^\s*[-*+]\s+\S/.test(l)) bullets++;
     if (/^\s*\d+[.)]\s+\S/.test(l)) numbered++;
-    if (/^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(l)) tables++;
+    if (isTableRule(l)) tables++;
     if (/^>\s/.test(l)) quotes++;
-    if (/\[[^\]\n]+\]\([^)\s]+\)/.test(l)) links++;
+    if (LINK.test(l)) links++;
     if (/\*\*[^*\n]+\*\*/.test(l)) bold++;
     if (/`[^`\n]+`/.test(l)) code++;
     if (/\b\d{1,2}:\d{2}:\d{2}\b/.test(l) || /^\s*(real|user|sys)\s/.test(l)) logLines++;
