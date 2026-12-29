@@ -142,7 +142,8 @@ Releases are published to the VS Code Marketplace by [`.github/workflows/publish
 using Marketplace **Trusted Publishing** (OIDC through Microsoft Entra ID), so no token is stored in the repository.
 
 1. Bump `version` in `package.json` and add an entry to `CHANGELOG.md`.
-2. Commit, then tag and push: `git tag v0.2.0 && git push origin main v0.2.0`.
+2. Push to `main`, then on GitHub: **Actions → cut-release → Run workflow**. It runs the tests, creates the tag and
+   starts the publish workflow. (Pushing the tag by hand works too: `git tag v0.2.0 && git push origin v0.2.0`.)
 3. The workflow checks that the tag matches the version, runs lint and tests, and runs `vsce publish --oidc`
    in the `marketplace` environment.
 
