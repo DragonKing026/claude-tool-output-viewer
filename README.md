@@ -65,6 +65,9 @@ The **Claude Tool Output: Show Detection Log** command shows what was decided fo
 | `claudeToolOutputViewer.ansi` | `hide` | `hide`: colors + hidden escapes; `dim`: colors + dimmed escapes; `off`. |
 | `claudeToolOutputViewer.codeLens` | `true` | Show the `Format JSON` CodeLens. |
 
+In [Restricted Mode](https://code.visualstudio.com/docs/editor/workspace-trust) workspace values of `schemes` and
+`namePattern` are ignored; your user settings still apply.
+
 The extension also sets `editor.wordWrap: "on"` for the `[claude-tool-output]` language.
 
 ## Model memory and cost

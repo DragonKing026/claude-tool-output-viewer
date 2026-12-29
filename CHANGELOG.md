@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Security
+
+- Very long lines in tool output no longer block content detection or syntax highlighting.
+- Workspace values of `schemes` and `namePattern` are ignored in Restricted Mode (untrusted workspaces).
+- An escape sequence can no longer hide line breaks and whole lines of output.
+- Text whose ANSI foreground equals its background is shown in the default colors.
+- "Format Output" no longer fails on deeply nested JSON; values that would become too large stay unformatted.
+
+### Changed
+
+- Formatted JSON keeps repeated keys, key order and number literals exactly as they are in the output.
+- Development dependencies updated; `minimatch` (used only by the packaging tool) overridden with a patched version.
+
 ## 0.1.0
 
 - Detection of Claude Code tool output documents by URI scheme or file name pattern.

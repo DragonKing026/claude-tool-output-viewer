@@ -80,7 +80,7 @@
       "name": "markup.underline.link.claude-tool-output"
     },
     "string-double": {
-      "match": "\"(?:[^\"\\\\\\n]|\\\\.)*\"",
+      "match": "(?<!\\\\)\"(?:[^\"\\\\\\n]|\\\\.)*\"",
       "name": "string.quoted.double.claude-tool-output"
     },
     "string-single": {

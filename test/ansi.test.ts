@@ -92,3 +92,21 @@ test('incomplete sequence at the end does not throw', () => {
   assert.doesNotThrow(() => parseAnsi('abc\x1b[31'));
   assert.doesNotThrow(() => stripAnsi('abc\x1b'));
 });
+
+test('an OSC sequence never hides line breaks or the lines after them', () => {
+  for (const nl of ['\n', '\r\n', '\r']) {
+    assert.ok(stripAnsi(`a\x1b]0;t${nl}second line${nl}\x07b`).includes(`${nl}second line${nl}`));
+  }
+  assert.equal(stripAnsi('\x1b]8;;https://example.com\x1b\\link\x1b]8;;\x1b\\'), 'link');
+});
+
+test('text colored like its background stays visible', () => {
+  for (const sgr of ['30;40', '38;2;10;10;10;48;2;12;12;12', '7;31;41', '38;5;200;48;5;200']) {
+    const styles = parseAnsi(`\x1b[${sgr}mtext\x1b[0m`).spans.map((s) => s.style);
+    assert.ok(styles.every((s) => !s.fg && !s.bg), sgr);
+  }
+  assert.deepEqual(parseAnsi('\x1b[1;30;40mtext').spans[0]!.style, { bold: true });
+  // different colors and block graphics are untouched
+  assert.ok(parseAnsi('\x1b[37;40mtext').spans[0]!.style.bg);
+  assert.ok(parseAnsi('\x1b[31;41m▀▀').spans[0]!.style.bg);
+});

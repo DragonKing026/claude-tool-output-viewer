@@ -36,7 +36,8 @@ export interface AnsiResult {
 const ESC = '\x1b';
 
 const CSI_ALT = '(?:\\x1b\\[|\\x9b)([0-?]*)([ -/]*)([@-~])';
-const OSC_ALT = '\\x1b\\][^\\x07\\x1b]*(?:\\x07|\\x1b\\\\)';
+// The payload may not contain line breaks: otherwise a stray introducer could hide whole lines of output.
+const OSC_ALT = '\\x1b\\][^\\x07\\x1b\\r\\n]*(?:\\x07|\\x1b\\\\)';
 const CHARSET_ALT = '\\x1b[()*+][0-9A-Za-z]';
 const TWO_CHAR_ALT = '\\x1b[@-Z\\\\-_]';
 const BARE_ALT = '\\[(\\d{1,3}(?:[;:]\\d{0,3})*)?m';
@@ -141,6 +142,24 @@ function isDefault(style: AnsiStyle): boolean {
   return Object.keys(style).length === 0;
 }
 
+function sameColor(a: AnsiColor, b: AnsiColor): boolean {
+  if (a.type === 'palette' || b.type === 'palette') return a.type === 'palette' && b.type === 'palette' && a.index === b.index;
+  return Math.max(Math.abs(a.r - b.r), Math.abs(a.g - b.g), Math.abs(a.b - b.b)) < 16;
+}
+
+/**
+ * Drops the colors of text that would be invisible (foreground equal to background).
+ * Runs without letters or digits keep them: that is how block graphics are drawn.
+ */
+function readableStyle(style: AnsiStyle, text: string): AnsiStyle {
+  const result = { ...style };
+  if (style.fg && style.bg && sameColor(style.fg, style.bg) && /[\p{L}\p{N}]/u.test(text)) {
+    delete result.fg;
+    delete result.bg;
+  }
+  return result;
+}
+
 export function styleKey(style: AnsiStyle): string {
   const col = (c?: AnsiColor): string => (!c ? '' : c.type === 'palette' ? `p${c.index}` : `#${c.r},${c.g},${c.b}`);
   return [
@@ -164,7 +183,9 @@ export function parseAnsi(text: string): AnsiResult {
   let pos = 0;
 
   const flush = (end: number): void => {
-    if (end > pos && !isDefault(style)) result.spans.push({ start: pos, end, style: { ...style } });
+    if (end <= pos || isDefault(style)) return;
+    const visible = readableStyle(style, text.slice(pos, end));
+    if (!isDefault(visible)) result.spans.push({ start: pos, end, style: visible });
   };
 
   let m: RegExpExecArray | null;

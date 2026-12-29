@@ -197,7 +197,12 @@
   },
   "capabilities": {
     "untrustedWorkspaces": {
-      "supported": true
+      "supported": "limited",
+      "description": "In Restricted Mode, the workspace cannot change which documents are treated as tool output.",
+      "restrictedConfigurations": [
+        "claudeToolOutputViewer.schemes",
+        "claudeToolOutputViewer.namePattern"
+      ]
     },
     "virtualWorkspaces": true
   }
