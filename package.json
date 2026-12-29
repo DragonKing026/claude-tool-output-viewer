@@ -2,7 +2,7 @@
   "name": "claude-tool-output-viewer",
   "displayName": "Claude Code Tool Output Viewer (unofficial)",
   "description": "Unofficial. Syntax highlighting, ANSI colors, word wrap and JSON formatting for tool output documents opened from Claude Code.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "dragonking026",
   "license": "MIT",
   "icon": "images/icon.png",
