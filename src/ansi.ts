@@ -142,18 +142,51 @@ function isDefault(style: AnsiStyle): boolean {
   return Object.keys(style).length === 0;
 }
 
-function sameColor(a: AnsiColor, b: AnsiColor): boolean {
-  if (a.type === 'palette' || b.type === 'palette') return a.type === 'palette' && b.type === 'palette' && a.index === b.index;
-  return Math.max(Math.abs(a.r - b.r), Math.abs(a.g - b.g), Math.abs(a.b - b.b)) < 16;
+type Rgb = readonly [number, number, number];
+
+/** VS Code's default terminal palettes. Themes can change them; these are only used to find unreadable text. */
+const DARK_PALETTE: readonly Rgb[] = [
+  [0, 0, 0], [205, 49, 49], [13, 188, 121], [229, 229, 16], [36, 114, 200], [188, 63, 188], [17, 168, 205], [229, 229, 229],
+  [102, 102, 102], [241, 76, 76], [35, 209, 139], [245, 245, 67], [59, 142, 234], [214, 112, 214], [41, 184, 219], [229, 229, 229],
+];
+const LIGHT_PALETTE: readonly Rgb[] = [
+  [0, 0, 0], [205, 49, 49], [16, 124, 16], [148, 152, 0], [4, 81, 165], [188, 5, 188], [5, 152, 188], [85, 85, 85],
+  [102, 102, 102], [205, 49, 49], [20, 206, 20], [181, 186, 0], [4, 81, 165], [188, 5, 188], [5, 152, 188], [165, 165, 165],
+];
+
+function toRgb(c: AnsiColor, dark: boolean): Rgb {
+  return c.type === 'rgb' ? [c.r, c.g, c.b] : (dark ? DARK_PALETTE : LIGHT_PALETTE)[c.index]!;
 }
 
 /**
- * Drops the colors of text that would be invisible (foreground equal to background).
+ * True when text would (nearly) disappear: its color is close to its background. A color that is not set
+ * is the editor's own, of which only the kind of theme (dark or light) is known.
+ */
+function isUnreadable(style: AnsiStyle, dark: boolean): boolean {
+  const text = style.inverse ? style.bg : style.fg;
+  const back = style.inverse ? style.fg : style.bg;
+  if (text && back) {
+    if (text.type === 'palette' && back.type === 'palette' && text.index === back.index) return true;
+    const a = toRgb(text, dark);
+    const b = toRgb(back, dark);
+    return Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2])) < 32;
+  }
+  const only = text ?? back;
+  if (!only) return false;
+  const rgb = toRgb(only, dark);
+  // The other color is the editor background (for text) or the editor foreground (for a background);
+  // inverse video swaps those two as well.
+  const otherIsDark = (only === text) !== !!style.inverse ? dark : !dark;
+  return otherIsDark ? Math.max(...rgb) < 64 : Math.min(...rgb) >= 192;
+}
+
+/**
+ * Drops the colors of text that would be invisible.
  * Runs without letters or digits keep them: that is how block graphics are drawn.
  */
-function readableStyle(style: AnsiStyle, text: string): AnsiStyle {
+function readableStyle(style: AnsiStyle, text: string, dark: boolean): AnsiStyle {
   const result = { ...style };
-  if (style.fg && style.bg && sameColor(style.fg, style.bg) && /[\p{L}\p{N}]/u.test(text)) {
+  if (isUnreadable(style, dark) && /[\p{L}\p{N}]/u.test(text)) {
     delete result.fg;
     delete result.bg;
   }
@@ -174,7 +207,11 @@ export function styleKey(style: AnsiStyle): string {
   ].join('|');
 }
 
-export function parseAnsi(text: string): AnsiResult {
+/** Editors slow down with very many decorations: sequences after this many are left visible and unstyled. */
+export const MAX_ESCAPES = 100_000;
+
+/** `dark`: whether the editor theme is dark, see `isUnreadable`. */
+export function parseAnsi(text: string, dark = true, maxEscapes = MAX_ESCAPES): AnsiResult {
   const result: AnsiResult = { escapes: [], spans: [] };
   if (!hasAnsi(text)) return result;
 
@@ -184,7 +221,7 @@ export function parseAnsi(text: string): AnsiResult {
 
   const flush = (end: number): void => {
     if (end <= pos || isDefault(style)) return;
-    const visible = readableStyle(style, text.slice(pos, end));
+    const visible = readableStyle(style, text.slice(pos, end), dark);
     if (!isDefault(visible)) result.spans.push({ start: pos, end, style: visible });
   };
 
@@ -193,6 +230,7 @@ export function parseAnsi(text: string): AnsiResult {
     const start = m.index;
     const end = start + m[0].length;
     flush(start);
+    if (result.escapes.length >= maxEscapes) return result;
     result.escapes.push([start, end]);
     if (m[0].startsWith('[')) {
       applySgr(style, m[4] ?? ''); // bare form: `[1;31m`

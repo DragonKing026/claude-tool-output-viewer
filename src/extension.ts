@@ -145,6 +145,8 @@ export function activate(context: vscode.ExtensionContext): void {
       updateContext(editor);
       if (editor) void ensureWordWrap(editor);
     }),
+    // which ANSI colors are readable depends on the kind of theme
+    vscode.window.onDidChangeActiveColorTheme(() => refreshVisible()),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (!e.affectsConfiguration(SECTION)) return;
       lenses.refresh();

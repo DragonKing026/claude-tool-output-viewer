@@ -5,6 +5,11 @@ import type { AnsiMode } from './config';
 const PALETTE = ['Black', 'Red', 'Green', 'Yellow', 'Blue', 'Magenta', 'Cyan', 'White'];
 const MAX_STYLE_TYPES = 150;
 
+function isDarkTheme(): boolean {
+  const { kind } = vscode.window.activeColorTheme;
+  return kind === vscode.ColorThemeKind.Dark || kind === vscode.ColorThemeKind.HighContrast;
+}
+
 function paletteTheme(index: number): vscode.ThemeColor {
   const name = PALETTE[index % 8]!;
   return new vscode.ThemeColor(`terminal.ansi${index >= 8 ? 'Bright' : ''}${name}`);
@@ -40,15 +45,16 @@ export class AnsiDecorator implements vscode.Disposable {
   private hiddenType: vscode.TextEditorDecorationType | undefined;
   private dimType: vscode.TextEditorDecorationType | undefined;
   private readonly applied = new WeakMap<vscode.TextEditor, Set<vscode.TextEditorDecorationType>>();
-  private readonly cache = new Map<string, { version: number; result: AnsiResult }>();
+  private readonly cache = new Map<string, { version: number; dark: boolean; result: AnsiResult }>();
 
   private parsed(doc: vscode.TextDocument): AnsiResult {
     const key = doc.uri.toString();
     const hit = this.cache.get(key);
-    if (hit && hit.version === doc.version) return hit.result;
+    const dark = isDarkTheme();
+    if (hit && hit.version === doc.version && hit.dark === dark) return hit.result;
     const text = doc.getText();
-    const result = hasAnsi(text) ? parseAnsi(text) : { escapes: [], spans: [] };
-    this.cache.set(key, { version: doc.version, result });
+    const result = hasAnsi(text) ? parseAnsi(text, dark) : { escapes: [], spans: [] };
+    this.cache.set(key, { version: doc.version, dark, result });
     return result;
   }
 

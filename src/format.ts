@@ -14,6 +14,19 @@ export interface FormatResult {
 const MAX_FORMATTED_CHARS = 50_000_000;
 
 /**
+ * Invisible and text-reordering characters (C1 controls, bidirectional controls, zero-width characters, tags).
+ * The joiners U+200C and U+200D are left out: scripts and emoji need them.
+ */
+const INVISIBLE = /[\u007f-\u009f\u00ad\u061c\u180e\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]|\udb40[\udc00-\udc7f]/g;
+
+/** A JSON string literal with readable text, in which invisible characters are written as escapes. */
+function readableString(literal: string): string {
+  return JSON.stringify(JSON.parse(literal)).replace(INVISIBLE, (m) =>
+    Array.from({ length: m.length }, (_, k) => '\\u' + m.charCodeAt(k).toString(16).padStart(4, '0')).join(''),
+  );
+}
+
+/**
  * Indents valid JSON, prefixing every line with `indent`. Works on tokens instead of parsed values, so
  * repeated keys, key order and number literals are shown as they are in the output.
  * Returns undefined when the result would be longer than `limit`.
@@ -30,7 +43,7 @@ export function prettyJson(s: string, indent = '', limit = MAX_FORMATTED_CHARS):
     if (c === '"') {
       while (s[i] !== '"') i += s[i] === '\\' ? 2 : 1;
       i++;
-      out += JSON.stringify(JSON.parse(s.slice(start, i)));
+      out += readableString(s.slice(start, i));
     } else if (c === '{' || c === '[') {
       while (/\s/.test(s[i]!)) i++;
       if (s[i] === '}' || s[i] === ']') out += c + s[i++];

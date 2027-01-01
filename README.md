@@ -101,7 +101,9 @@ the RSS growth is the TensorFlow.js runtime and its allocator, not the weights).
   decoration's CSS). The text is still there: search, copy and cursor movement see it. Use `ansi: dim` if you
   prefer them visible but faint, or `off`. Bare sequences without the ESC byte (`[1;31m`) are recognised only
   when the text has no real ESC and contains a bare reset (`[0m`).
-- ANSI decorations use the theme's terminal palette (`terminal.ansi*` colors).
+- ANSI decorations use the theme's terminal palette (`terminal.ansi*` colors). Colors that would make text
+  unreadable are dropped; the editor's own colors are estimated from the kind of theme (dark or light).
+- Only the first 100,000 ANSI sequences of a document are hidden and colored; later ones stay visible.
 - The `Format Output` copy is a snapshot; it does not update. Only JSON objects/arrays that occupy a whole
   line are expanded.
 - Language detection is a guess. Short or mixed text ends up as `Claude Tool Output`.

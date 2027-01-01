@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.2
+
+### Security
+
+- Text whose ANSI color nearly equals its background, or the background of a dark or light theme, is shown in readable colors.
+- Formatted JSON shows invisible and text-reordering characters as `\uXXXX` escapes.
+- Output with a very large number of ANSI sequences no longer slows the editor down: sequences after the first 100,000 are shown as plain text.
+
+### Fixed
+
+- Language detection no longer stops working for the rest of the session when a document is opened at the moment the idle model is released.
+
 ## 0.1.1
 
 ### Security
