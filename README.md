@@ -127,7 +127,7 @@ npm ci
 npm test            # unit tests (node --test via tsx): rules, ANSI, formatting, grammar, model mapping
 npm run lint        # tsc --noEmit
 npm run build       # esbuild -> dist/extension.js
-npm run package     # lint + build (vscode:prepublish) + vsce package -> claude-tool-output-viewer-0.1.0.vsix
+npm run package     # lint + build (vscode:prepublish) + vsce package -> claude-tool-output-viewer-<version>.vsix
 npm run measure     # memory measurement of the model
 npm run test:integration   # starts an isolated VS Code (temporary profile) and checks the detected languages
 ```
