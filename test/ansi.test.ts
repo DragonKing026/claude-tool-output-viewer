@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseAnsi, stripAnsi, hasAnsi } from '../src/ansi';
+import { AnsiStyle, MAX_ESCAPES, parseAnsi, stripAnsi, hasAnsi } from '../src/ansi';
 
 test('plain text has no ansi', () => {
   assert.equal(hasAnsi('hello [1m]'), false);
@@ -35,10 +35,10 @@ test('256 colors: palette, cube, gray', () => {
 });
 
 test('truecolor foreground and background (semicolon and colon forms)', () => {
-  const r = parseAnsi('\x1b[38;2;10;20;30;48;2;1;2;3mA\x1b[0m\x1b[38:2::9:8:7mB');
+  const r = parseAnsi('\x1b[38;2;10;20;30;48;2;100;2;3mA\x1b[0m\x1b[38:2::99:8:7mB');
   assert.deepEqual(r.spans[0]!.style.fg, { type: 'rgb', r: 10, g: 20, b: 30 });
-  assert.deepEqual(r.spans[0]!.style.bg, { type: 'rgb', r: 1, g: 2, b: 3 });
-  assert.deepEqual(r.spans[1]!.style.fg, { type: 'rgb', r: 9, g: 8, b: 7 });
+  assert.deepEqual(r.spans[0]!.style.bg, { type: 'rgb', r: 100, g: 2, b: 3 });
+  assert.deepEqual(r.spans[1]!.style.fg, { type: 'rgb', r: 99, g: 8, b: 7 });
 });
 
 test('italic, underline, strike, inverse, dim and their resets', () => {
@@ -109,4 +109,43 @@ test('text colored like its background stays visible', () => {
   // different colors and block graphics are untouched
   assert.ok(parseAnsi('\x1b[37;40mtext').spans[0]!.style.bg);
   assert.ok(parseAnsi('\x1b[31;41m▀▀').spans[0]!.style.bg);
+});
+
+const styleOf = (sgr: string, dark: boolean): AnsiStyle | undefined => parseAnsi(`\x1b[${sgr}mtext\x1b[0m`, dark).spans[0]?.style;
+
+test('palette and RGB forms of the same color are compared', () => {
+  for (const sgr of ['30;48;5;16', '30;48;2;0;0;0', '97;48;5;255', '31;48;2;205;49;49', '7;30;48;5;16', '97;47', '38;2;0;0;0;48;2;20;20;20']) {
+    const style = styleOf(sgr, true);
+    assert.ok(!style?.fg && !style?.bg, sgr);
+  }
+  assert.deepEqual(styleOf('31;48;2;0;0;0', true), { fg: { type: 'palette', index: 1 }, bg: { type: 'rgb', r: 0, g: 0, b: 0 } });
+});
+
+test('a single color close to the editor colors is dropped, depending on the kind of theme', () => {
+  // [sgr, unreadable in a dark theme, unreadable in a light theme]
+  const cases: Array<[string, boolean, boolean]> = [
+    ['38;2;31;31;31', true, false],
+    ['30', true, false],
+    ['38;2;255;255;255', false, true],
+    ['48;2;204;204;204', true, false],
+    ['48;2;30;30;30', false, true],
+    ['7;38;2;31;31;31', true, false],
+    ['7;48;2;204;204;204', true, false],
+    ['31', false, false],
+    ['90', false, false],
+    ['41', false, false],
+  ];
+  for (const [sgr, dark, light] of cases) {
+    for (const [isDark, dropped] of [[true, dark], [false, light]] as const) {
+      const style = styleOf(sgr, isDark);
+      assert.equal(!style?.fg && !style?.bg, dropped, `${sgr} dark=${isDark}`);
+    }
+  }
+});
+
+test('the number of decorated sequences is limited; the rest stays visible and unstyled', () => {
+  const r = parseAnsi('\x1b[31mx'.repeat(5), true, 3);
+  assert.deepEqual(r.escapes, [[0, 5], [6, 11], [12, 17]]);
+  assert.deepEqual(r.spans.map((s) => [s.start, s.end]), [[5, 6], [11, 12], [17, 18]]);
+  assert.equal(parseAnsi('\x1b[m'.repeat(MAX_ESCAPES + 10)).escapes.length, MAX_ESCAPES);
 });

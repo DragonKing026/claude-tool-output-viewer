@@ -71,3 +71,13 @@ test('deeply nested JSON neither throws nor explodes in size', () => {
   assert.ok(r.expanded >= 1 && r.expanded < 20);
   assert.ok(r.text.length < 51_000_000);
 });
+
+test('invisible and text-reordering characters are shown as escapes', () => {
+  for (const esc of ['\\u202e', '\\u200b', '\\u009b', '\\u2028', '\\ufeff', '\\udb40\\udc41']) {
+    const raw = JSON.parse(`"${esc}"`) as string;
+    assert.equal(formatLine(`["a${esc}b"]`, 0), `[\n  "a${esc}b"\n]\n`);
+    if (esc !== '\\u2028') assert.equal(prettyJson(`["a${raw}b"]`), `[\n  "a${esc}b"\n]`);
+  }
+  // letters and joined emoji stay readable
+  assert.equal(prettyJson('["\\u017c\u{1f468}\u200d\u{1f469}"]'), '[\n  "\u017c\u{1f468}\u200d\u{1f469}"\n]');
+});
